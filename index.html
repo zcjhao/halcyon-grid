@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Halcyon Grid</title>
+<style>
+  :root {
+    --bg: #f4f1e8;
+    --fg: #16241f;
+    --muted: #6b7b73;
+    --accent: #c96a2e;
+    --accent-2: #1b6e5c;
+    --line: rgba(22, 36, 31, 0.14);
+    --node: rgba(22, 36, 31, 0.5);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1a17;
+      --fg: #eef0e9;
+      --muted: #8ba69c;
+      --accent: #e8a33d;
+      --accent-2: #3fbd9c;
+      --line: rgba(238, 240, 233, 0.1);
+      --node: rgba(238, 240, 233, 0.4);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b1a17;
+    --fg: #eef0e9;
+    --muted: #8ba69c;
+    --accent: #e8a33d;
+    --accent-2: #3fbd9c;
+    --line: rgba(238, 240, 233, 0.1);
+    --node: rgba(238, 240, 233, 0.4);
+  }
+  :root[data-theme="light"] {
+    --bg: #f4f1e8;
+    --fg: #16241f;
+    --muted: #6b7b73;
+    --accent: #c96a2e;
+    --accent-2: #1b6e5c;
+    --line: rgba(22, 36, 31, 0.14);
+    --node: rgba(22, 36, 31, 0.5);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    position: relative;
+    overflow: hidden;
+  }
+
+  canvas#grid {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    padding: 8vh 8vw;
+  }
+
+  .content {
+    max-width: 34rem;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6em;
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    font-variant-caps: small-caps;
+    color: var(--accent);
+    margin-bottom: 1.6rem;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+    animation: pulse 2.2s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .eyebrow::before { animation: none; }
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  h1 {
+    font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+    font-weight: 500;
+    font-size: clamp(2.4rem, 5.2vw, 4rem);
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    margin: 0 0 1.1rem;
+  }
+  h1 em {
+    font-style: italic;
+    color: var(--accent-2);
+  }
+
+  p.tag {
+    font-size: 1.08rem;
+    line-height: 1.65;
+    color: var(--muted);
+    max-width: 30rem;
+    margin: 0 0 2.4rem;
+  }
+
+  .meta {
+    display: flex;
+    gap: 2.2rem;
+    border-top: 1px solid var(--line);
+    padding-top: 1.4rem;
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+  }
+  .meta strong {
+    display: block;
+    color: var(--fg);
+    font-size: 0.92rem;
+    font-weight: 600;
+    margin-bottom: 0.15rem;
+  }
+
+  @media (max-width: 640px) {
+    main { padding: 7vh 6vw; }
+    .meta { flex-direction: column; gap: 0.9rem; }
+  }
+</style>
+</head>
+<body>
+<canvas id="grid" aria-hidden="true"></canvas>
+
+<main>
+  <div class="content">
+    <span class="eyebrow">Building in stealth</span>
+    <h1>Halcyon Grid is<br /><em>coming soon</em></h1>
+    <p class="tag">
+      AI-managed microgrids that let neighborhoods store, share, and trade
+      renewable power street by street — steadier during storms, cheaper
+      every other day.
+    </p>
+    <div class="meta">
+      <div>
+        <strong>Status</strong>
+        Pilot sites, Q4 2026
+      </div>
+      <div>
+        <strong>Focus</strong>
+        Distributed battery orchestration
+      </div>
+      <div>
+        <strong>Contact</strong>
+        hello@halcyongrid.com
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  var canvas = document.getElementById('grid');
+  var ctx = canvas.getContext('2d');
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var w, h, nodes, pulses;
+  var DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+  function styleVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function layout() {
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = w * DPR;
+    canvas.height = h * DPR;
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    var cols = w < 640 ? 6 : 10;
+    var rows = w < 640 ? 9 : 6;
+    var spacingX = w / cols;
+    var spacingY = h / rows;
+    nodes = [];
+    for (var i = 0; i <= cols; i++) {
+      for (var j = 0; j <= rows; j++) {
+        nodes.push({
+          x: i * spacingX + (j % 2 ? spacingX * 0.5 : 0),
+          y: j * spacingY,
+          i: i, j: j
+        });
+      }
+    }
+    // build simple neighbor edges (right + down-ish) for a grid feel
+    pulses = [];
+    var byKey = {};
+    nodes.forEach(function (n) { byKey[n.i + ',' + n.j] = n; });
+    var edges = [];
+    nodes.forEach(function (n) {
+      var right = byKey[(n.i + 1) + ',' + n.j];
+      var down = byKey[n.i + ',' + (n.j + 1)];
+      if (right) edges.push([n, right]);
+      if (down) edges.push([n, down]);
+    });
+    layout.edges = edges;
+
+    var pulseCount = Math.max(3, Math.round(edges.length / 14));
+    for (var k = 0; k < pulseCount; k++) {
+      spawnPulse();
+    }
+  }
+
+  function spawnPulse() {
+    var e = layout.edges[Math.floor(Math.random() * layout.edges.length)];
+    pulses.push({
+      edge: e,
+      t: Math.random(),
+      speed: 0.0025 + Math.random() * 0.003
+    });
+  }
+
+  function draw() {
+    var line = styleVar('--line');
+    var node = styleVar('--node');
+    var accent = styleVar('--accent');
+    var accent2 = styleVar('--accent-2');
+
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 1;
+    layout.edges.forEach(function (e) {
+      ctx.beginPath();
+      ctx.moveTo(e[0].x, e[0].y);
+      ctx.lineTo(e[1].x, e[1].y);
+      ctx.stroke();
+    });
+
+    ctx.fillStyle = node;
+    nodes.forEach(function (n) {
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    pulses.forEach(function (p, idx) {
+      var a = p.edge[0], b = p.edge[1];
+      var x = a.x + (b.x - a.x) * p.t;
+      var y = a.y + (b.y - a.y) * p.t;
+      var grad = ctx.createRadialGradient(x, y, 0, x, y, 10);
+      grad.addColorStop(0, (idx % 2 ? accent : accent2));
+      grad.addColorStop(1, 'transparent');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = idx % 2 ? accent : accent2;
+      ctx.beginPath();
+      ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (!reduceMotion) p.t += p.speed;
+      if (p.t >= 1) {
+        pulses[idx] = null;
+      }
+    });
+    pulses = pulses.filter(Boolean);
+    while (pulses.length < Math.max(3, Math.round(layout.edges.length / 14))) {
+      spawnPulse();
+    }
+
+    if (!reduceMotion) requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', layout);
+  layout();
+  draw();
+  if (reduceMotion) draw(); // paint one static frame
+})();
+</script>
+</body>
+</html>
